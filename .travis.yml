@@ -1,7 +1,7 @@
 sudo: required
 
 env:
-  - UDES_VERSION=14.0
+  - UDES_VERSION=20.0
 
 services:
   - docker
