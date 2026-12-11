@@ -1,4 +1,4 @@
-FROM ubuntu:22.04
+FROM ubuntu:26.04
 
 # NOTE: This image is no longer based on unipartdigital/odoo-tester:14.0
 # and those directives have been bundled into this image.
@@ -6,7 +6,7 @@ FROM ubuntu:22.04
 ARG DEBIAN_FRONTEND=noninteractive
 # Odoo version
 #
-ENV ODOO_VERSION 14.0
+ENV ODOO_VERSION 20.0
 
 # System packages
 USER root
@@ -18,7 +18,7 @@ RUN apt install -y \
     git \
     libffi-dev \
     libldap2-dev \
-    libncurses5-dev \
+    libncurses-dev \
     libpq-dev \
     libsasl2-dev \
     libssl-dev \
@@ -36,7 +36,6 @@ RUN apt install -y \
     python3-setuptools \
     unzip \
     wget \
-    wkhtmltopdf \
     x11vnc \
     xfonts-75dpi \
     xvfb \
@@ -47,13 +46,10 @@ RUN apt install -y \
 # (including running without a local X display).
 #
 ENV H2P_BASE https://github.com/wkhtmltopdf/packaging/releases/download
-ENV H2P_VER 0.12.6
-ENV H2P_REL 1
-ENV H2P_FILE wkhtmltox_${H2P_VER}-${H2P_REL}.bionic_amd64.deb
+ENV H2P_VER 0.12.6.1
+ENV H2P_REL 3
+ENV H2P_FILE wkhtmltox_${H2P_VER}-${H2P_REL}.jammy_amd64.deb
 ENV H2P_URI ${H2P_BASE}/${H2P_VER}-${H2P_REL}/${H2P_FILE}
-# wkhtmltopdf deb dependency (no longer in package manager)
-ENV LIBSSL_FILE libssl1.1_1.1.1f-1ubuntu2_amd64.deb
-ENV LIBSSL_URI http://security.ubuntu.com/ubuntu/pool/main/o/openssl/${LIBSSL_FILE}
 # Chrome deb
 ENV CHROME_FILE google-chrome-stable_current_amd64.deb
 ENV CHROME_URI https://dl.google.com/linux/direct/${CHROME_FILE}
@@ -64,12 +60,8 @@ RUN wget ${CHROME_URI} && \
     apt install -y ./${CHROME_FILE} && \
     rm ./${CHROME_FILE}
 
-RUN wget ${LIBSSL_URI} && \
-    apt install -y ./${LIBSSL_FILE} && \
-    rm ./${LIBSSL_FILE}
-
 RUN wget ${H2P_URI} && \
-    dpkg -i ./${H2P_FILE} && \
+    apt install -y ./${H2P_FILE} && \
     rm ./${H2P_FILE}
 
 ## Install chromedriver
@@ -86,7 +78,7 @@ RUN export CHROME_VER=$(echo $(google-chrome --version) | grep -oE '([[:digit:]]
 
 # PostgreSQL initialisation & tuning
 #
-ENV PGDATA /var/lib/postgresql/14/main
+ENV PGDATA /var/lib/postgresql/18/main
 USER postgres
 COPY postgresql.conf.nosync ${PGDATA}/postgresql.conf.nosync
 RUN cat ${PGDATA}/postgresql.conf.nosync >> ${PGDATA}/postgresql.conf
@@ -118,6 +110,9 @@ RUN rm -rf /opt/odoo /opt/odoo-${ODOO_VERSION} \
 
 # Non-distro packages
 #
+# Ubuntu marks its Python as externally managed (PEP 668), which
+# stops pip installing packages, even with --user, unless allowed.
+ENV PIP_BREAK_SYSTEM_PACKAGES 1
 USER odoo
 RUN pip3 install --upgrade pip
 RUN ls /opt/odoo
@@ -129,7 +124,7 @@ USER root
 RUN apt remove -y \
     libffi-dev \
     libldap2-dev \
-    libncurses5-dev \
+    libncurses-dev \
     libpq-dev \
     libsasl2-dev \
     libxml2-dev \
@@ -146,8 +141,8 @@ USER root
 
 # Prerequisite module installation (without tests)
 #
-RUN odoo-wrapper --without-demo=all -i \
-    project,document,product,stock,stock_picking_batch
+RUN odoo-wrapper --without-demo -i \
+    project,product,stock
 
 # Entry point
 #
